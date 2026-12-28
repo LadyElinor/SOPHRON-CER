@@ -30,7 +30,9 @@ describe('CERExportIngest', () => {
         runId: 'cer_export_ingest_test_0001'
       });
 
-      assert.equal(result.summary.valid, true);
+      assert.equal(result.summary.parsed, true);
+      assert.equal(result.summary.valid, false);
+      assert.equal(result.summary.signatureChecked, false);
       assert.equal(result.summary.counts.run, 1);
       assert.equal(result.summary.counts.step, 4);
       assert.equal(result.summary.counts.gate_check, 4);
@@ -43,4 +45,17 @@ describe('CERExportIngest', () => {
       assert.equal(fs.existsSync(path.join(result.outputDir, 'records.json')), true);
     }
   );
+});
+
+it('refuses an unknown type or a signed event on the unsigned inventory path', () => {
+  const folder = fs.mkdtempSync(path.join(repoRoot, 'inventory-'));
+  try {
+    const file = path.join(folder, 'input.jsonl');
+    for (const event of [{record_type:'unknown'}, {record_type:'run', signature:'other-profile'}]) {
+      fs.writeFileSync(file, JSON.stringify({...event, run_id:'test', payload:{}}));
+      assert.throws(() => new CERExportIngest().ingestJsonl(file));
+    }
+  } finally {
+    fs.rmSync(folder, {recursive:true, force:true});
+  }
 });

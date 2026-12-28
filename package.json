@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node src/cli.js",
-    "test": "node --test test/**/*.test.js",
+    "test": "node --test test/*.test.js",
     "test:watch": "node --test --watch test/**/*.test.js",
     "lint": "eslint .",
     "analyze": "node src/cli.js analyze",

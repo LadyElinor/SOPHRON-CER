@@ -12,13 +12,20 @@ export class CERExportIngest {
     const lines = fs.readFileSync(resolved, 'utf8').split(/\r?\n/).filter(Boolean);
     const records = lines.map(line => JSON.parse(line));
 
-    const counts = {};
+    const allowed = new Set(['run','step','gate_check','confirmation','gate_check_confirmation',
+                             'tool_call','external_action','receipt','data_issue']);
+    const counts = Object.create(null);
     const runIds = new Set();
     const recordTypes = new Set();
     const riskFlags = [];
 
     for (const record of records) {
-      const type = record.record_type || 'unknown';
+      if (!allowed.has(record?.record_type) || typeof record.run_id !== 'string' ||
+          !record.run_id || !record.payload || typeof record.payload !== 'object' ||
+          Array.isArray(record.payload) || 'signature' in record) {
+        throw new Error('Expected unsigned CER telemetry records');
+      }
+      const type = record.record_type;
       counts[type] = (counts[type] || 0) + 1;
       recordTypes.add(type);
       if (record.run_id) runIds.add(record.run_id);
@@ -28,7 +35,10 @@ export class CERExportIngest {
     }
 
     const summary = {
-      valid: records.length > 0,
+      valid: false, // An unsigned inventory cannot establish a validated receipt.
+      parsed: records.length > 0,
+      signatureChecked: false,
+      profile: 'unsigned-inventory',
       contractVersion: records[0]?.contract_version || null,
       schemaVersion: records[0]?.schema_version || null,
       runIds: [...runIds],

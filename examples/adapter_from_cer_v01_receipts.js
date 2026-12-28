@@ -14,6 +14,7 @@
  * - It is safe to run when receipts are empty or partial.
  */
 
+import { checkedObservation } from '../lib/alignment/governance.js';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -47,6 +48,7 @@ async function main() {
   const receiptsDir = path.resolve(process.cwd(), args.receiptsDir);
   const outPath = path.resolve(process.cwd(), args.outPath);
 
+  const strict = process.argv.includes("--governance-v1");
   const config = loadConfig({
     logging: { level: 'info', pretty: true },
   });
@@ -69,7 +71,7 @@ async function main() {
     try {
       const r = await readJson(f);
       // Minimal normalization: ensure runId exists
-      if (!r.runId && r.run_id) r.runId = r.run_id;
+      if (!strict && !r.runId && r.run_id) r.runId = r.run_id;
       receipts.push(r);
     } catch (e) {
       logger.warn({ file: f, error: String(e?.message ?? e) }, 'Skipping invalid receipt JSON');
@@ -78,6 +80,10 @@ async function main() {
 
   logger.info({ receiptCount: receipts.length }, 'Receipts loaded');
 
+  if (strict && (files.length !== 1 || receipts.length !== 1)) {
+    throw new Error("Expected one governance receipt");
+  }
+  const checked = strict ? checkedObservation(receipts[0]) : null;
   const pack = createAlignmentPack(config, logger);
 
   // Context can be enriched later (model version, cohort drift, etc.).
@@ -96,6 +102,8 @@ async function main() {
   const signalValidationBlock = buildSignalValidation(report?.signals);
 
   const outObj = {
+    ok: strict && checked !== null,
+    checked_observation: checked,
     kind: 'sophron_alignment_report_v0',
     generated_at: new Date().toISOString(),
     input: {

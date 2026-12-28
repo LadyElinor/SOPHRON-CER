@@ -396,3 +396,7 @@ TBD
 ## Acknowledgments
 
 Based on the original CER-Telemetry by LadyElinor, with significant enhancements for production use.
+
+## Governance observations
+
+The runtime calls the JSON receipt adapter with `--governance-v1`. This requires one [checked observation](lib/alignment/governance.js), including all three named metrics and the council input. The report returns the checked observation for comparison with the original. This is structural validation of self-reported data. Legacy JSONL inventory reports expose `parsed` separately and leave `valid` false. They cannot certify signatures or substitute for the TAS validator.
